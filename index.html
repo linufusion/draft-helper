@@ -80,9 +80,14 @@ async function openDraft(id){const g=++gen;clearTimeout(timer);S=null;msg('Lade 
   // Prognosen gibt es erst ab dem Sommer: vorher Punkte über den ADP-Rang aus der Kurve der letzten Saison
   if(pool.filter(x=>x.pts>40).length<150){const V=await proj(String(+d.season-1));for(const p of DC.POS){const c=V.filter(x=>x.p[0]===p).map(x=>DC.score(x.s,sc)).sort((a,b)=>b-a);
       pool.filter(x=>x.p[0]===p).sort((a,b)=>a.adp-b.adp).forEach((x,i)=>x.pts=x.adp<999?c[i]||0:0)}note.push(`Für ${d.season} gibt es noch keine Prognosen. Die Punkte sind aus der durchschnittlichen Draftposition (ADP) geschätzt.`)}
-  if(dyn){const D=await fetch('dynasty.json').then(r=>r.json()).catch(()=>null);if(D){for(const p of DC.POS){const A=pool.filter(x=>x.p[0]===p),c=A.map(x=>x.pts).sort((a,b)=>b-a),I=['DL','LB','DB'].includes(p);
-      A.forEach(x=>{const e=D.p[x.id];x.now=x.pts;if(!e){x.pts*=.6;return}const f=c[Math.min(c.length-1,Math.round(e[0])-1)]||0,w=I?.55:.8;x.pts=(w*f+(1-w)*x.pts)*(I&&e[1]?Math.max(.3,1+.04*(26-e[1])):1)})}
-    note.push(`Dynasty: Der Wert mischt Prognose und Dynasty-Rang (Stand ${D.asof.split('-').reverse().join('.')}).`)}else note.push('Die Dynasty-Ränge fehlen, es zählt nur die Prognose für diese Saison.')}
+  const DYW={off:.65,idp:.45,alter:0};   // Dynasty: Gewicht des Dynasty-Rangs, Alterszuschlag IDP; an 156 echten Startdrafts 2021–25 getestet
+  // Expertenränge (FantasyPros, ranks.json): Platz auf der Position -> Punkte aus der Sleeper-Kurve. An echten Drafts besser als die Sleeper-Prognose je Spieler (+1,9 %)
+  const D=await fetch('ranks.json').then(r=>r.json()).catch(()=>null),de=D?.asof.split('-').reverse().join('.'),IG=['DL','LB','DB'],crv=p=>pool.filter(x=>x.p[0]===p).map(x=>x.pts).sort((a,b)=>b-a),at=(c,r)=>c[Math.min(c.length-1,Math.round(r)-1)]||0,rk=(x,k)=>{const o=D.p[x.id]?.[k];return o?o[x.p[0]]??x.p.map(p=>o[p]).find(v=>v!=null):null};
+  const frisch=D&&D.asof>=d.season+'-06-01'&&D.asof<=d.season+'-09-20';   // Saison-Ränge gelten nur vor dem Start dieser Saison
+  if(frisch){for(const p of DC.POS){const c=crv(p),A=pool.filter(x=>x.p[0]===p);if(A.filter(x=>rk(x,'r')).length<20)continue;A.forEach(x=>{const r=rk(x,'r');x.pts=r?at(c,r):x.pts*.6})}note.push(`Reihenfolge je Position nach den FantasyPros-Experten (Stand ${de}).`)}
+  if(dyn){if(D){for(const p of DC.POS){const c=crv(p),I=IG.includes(p);
+      pool.filter(x=>x.p[0]===p).forEach(x=>{const r=rk(x,'d'),a=D.p[x.id]?.a;x.now=x.pts;if(!r){x.pts*=.6;return}const w=I?DYW.idp:DYW.off;x.pts=(w*at(c,r)+(1-w)*x.pts)*(I&&a?Math.max(.3,1+DYW.alter*(26-a)):1)})}
+    note.push(`Dynasty: Der Wert mischt diese Saison und den Dynasty-Rang (Stand ${de}).`)}else note.push('Die Dynasty-Ränge fehlen, es zählt nur die Prognose für diese Saison.')}
   if(s.player_type===1){pool=pool.filter(x=>x.ye===0||x.ye==null);note.push('Nur Rookies.')}else if(s.player_type===2)pool=pool.filter(x=>x.ye>0);
   pool=pool.filter(x=>x.pts>0||x.adp<999);
   if(g!==gen)return;

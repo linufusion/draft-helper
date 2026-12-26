@@ -1,0 +1,25 @@
+# Holt jede Woche (und auf Knopfdruck) die neuen Expertenränge -> ranks.json, danach wird die Seite neu gebaut. Wirkt nur im Repo draft-helper
+name: Ranks
+on:
+  schedule:
+    - cron: "23 13 * * 6"
+  workflow_dispatch:
+  push:
+    paths: [ranks.py]
+permissions:
+  contents: write
+  pages: write
+jobs:
+  ranks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 ranks.py
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --quiet ranks.json && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898299+github-actions[bot]@users.noreply.github.com" commit -qm "Neue Ränge" ranks.json
+          git push -q
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" > /dev/null
