@@ -21,7 +21,7 @@ function prep(P,L,opt){const w=opt?.w??0,use=POS.filter(p=>L.slots.some(s=>ELIG[
   P.sort((a,b)=>b.v-a.v);
   // Startplätze aller Teams mit den besten Spielern füllen: feste Plätze zuerst, dann Flex; der beste Übrige je Position = Ersatz-Niveau
   const used=new Set(),ord=[...L.slots].sort((a,b)=>ELIG[a].length-ELIG[b].length);
-  for(const s of ord){let n=Math.round(L.T*(opt?.lvl??1.5));for(const x of P){if(!n)break;if(!used.has(x)&&x.p.some(p=>ELIG[s].includes(p))){used.add(x);n--}}}
+  for(const s of ord){const lv=opt?.lvl;let n=Math.round(L.T*(typeof lv==='object'?lv[s]??1.5:lv??1.5));for(const x of P){if(!n)break;if(!used.has(x)&&x.p.some(p=>ELIG[s].includes(p))){used.add(x);n--}}}
   const base={};for(const p of use){const f=P.find(x=>!used.has(x)&&x.p.includes(p));base[p]=f?f.v:0}
   // Niveau auf dem Waiver nach dem Draft
   const free={},rest=P.filter(x=>x.adp<999).sort((a,b)=>a.adp-b.adp).slice(L.T*L.R);for(const p of use){free[p]=Math.min(base[p],rest.filter(x=>x.p.includes(p)).reduce((m,x)=>Math.max(m,x.v),0)||base[p]*0.6)}
@@ -44,7 +44,7 @@ const K0={bench:.45,bb:.6,dq:.45,d:.75,fr:.15};
 function need(C,cnt,x,bb){const k=C.k||K0;let best=-1e9;for(const p of x.p){const vor=x.v-C.base[p];const have=cnt[p]||0,own=C.own[p],fx=C.start[p]-own;let m;
     // freie Flex-Plätze = Flex minus Überhang der anderen Positionen, die dort spielen dürfen
     let over=0;if(fx>0)for(const q of C.use)if(q!==p&&C.L.slots.some(s=>s!==q&&ELIG[s].includes(q)&&ELIG[s].includes(p)))over+=Math.max(0,(cnt[q]||0)-C.own[q]);
-    if(have<own||have<own+fx-over)m=1;else{const d=have-Math.max(own,own+fx-over);m=p==='K'||p==='DEF'?0.02:(bb?k.bb:k.bench)*Math.pow(p==='QB'||p==='TE'?k.dq:k.d,d)}
+    if(have<own||have<own+fx-over)m=1;else{const d=have-Math.max(own,own+fx-over);m=p==='K'||p==='DEF'?0.02:(bb?k.bb:k.bench)*Math.pow(p==='QB'||p==='TE'?k.dq:k.d,d)*(k.pm?.[p]??1)}
     // unter Ersatz-Niveau: Abstand zum Waiver zählt, damit späte Runden noch sinnvoll ordnen
     const g=vor>0?vor*m+k.fr*(C.base[p]-C.free[p])*m:k.fr*(x.v-C.free[p])*m-(1-m)*2;best=Math.max(best,g)}return best}
 const add=(cnt,x)=>{cnt[x.p[0]]=(cnt[x.p[0]]||0)+1};
@@ -65,9 +65,14 @@ function survive(av,k,idp,n){n=n||200;const A=av.filter(x=>x.adp<999).sort((a,b)
 /* Empfehlung: verfügbare Spieler nach Wert für diesen Kader (need). left = eigene Picks, die noch kommen (dieser mitgezählt).
    q = Chance, dass er beim nächsten eigenen Pick noch da ist: wer warten kann, rutscht nach hinten (0,75) – zusammen mit dem Ersatz-Niveau
    bei 1,5 × Startplätzen im Rückblick 2021–26 (draft_exp.js, Runde 2) in Offense +0,8 %, IDP +1,9 %, Bestball +1,5 % mehr Punkte, gegen drei Gegnertypen.
-   Das Durchspielen des restlichen Drafts je Kandidat (Test 26.12.2026) war nicht besser als diese einfache Regel. */
-function recommend(C,av,R,left,bb,q){const cnt=counts(R),op=open(C,R),must=op.length>=left&&left>0?new Set(op.flatMap(s=>ELIG[s])):null;
-  return av.map(x=>{const s=need(C,cnt,x,bb);return {x,s:q&&s>0?s*(1-0.75*q(x)):s}}).map(({x,s})=>({x,s,ok:!must||x.p.some(p=>must.has(p))})).sort((a,b)=>b.ok-a.ok||b.s-a.s)}
+   Das Durchspielen des restlichen Drafts je Kandidat (Test 26.12.2026) war nicht besser als diese einfache Regel.
+   Kicker/Defense erst, wenn nur noch so viele eigene Picks übrig sind wie offene K-/DEF-Plätze; IDP erst ab Runde 6 (nur Ligen mit RB-Platz).
+   Rückblick 2021–26: K/DEF spät ±0, IDP ab Runde 6 +0,1 % (6/6 Jahre). rd = laufende Draft-Runde (bei getauschten Picks nicht aus left ableitbar). Ohne left (Rookie-/Ergänzungsdraft) keine Sperre. */
+const IDPFROM=6;
+function recommend(C,av,R,left,bb,q,rd){const cnt=counts(R),op=open(C,R),must=op.length>=left&&left>0?new Set(op.flatMap(s=>ELIG[s])):null;
+  const nk=op.filter(s=>s==='K'||s==='DEF').length,kd=left>nk,idp=left>0&&(rd||C.L.R-left+1)<IDPFROM&&C.L.slots.includes('RB');
+  const ok=x=>{const p=x.p[0];if((p==='K'||p==='DEF')&&left>0&&kd)return false;return must?x.p.some(p=>must.has(p)):!(idp&&(p==='DL'||p==='LB'||p==='DB'))};
+  return av.map(x=>{const s=need(C,cnt,x,bb);return {x,s:q&&s>0?s*(1-0.75*q(x)):s}}).map(({x,s})=>({x,s,ok:ok(x)})).sort((a,b)=>b.ok-a.ok||b.s-a.s)}
 const api={ELIG,POS,score,slotsOf,seatAt,prep,lineup,open,need,counts,greedy,oppPick,recommend,survive,K0,rng,gauss};
 if(typeof module!=='undefined')module.exports=api;else root.DC=api;
 })(typeof window!=='undefined'?window:this);
