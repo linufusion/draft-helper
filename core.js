@@ -21,7 +21,7 @@ function prep(P,L,opt){const w=opt?.w??0,use=POS.filter(p=>L.slots.some(s=>ELIG[
   P.sort((a,b)=>b.v-a.v);
   // Startplätze aller Teams mit den besten Spielern füllen: feste Plätze zuerst, dann Flex; der beste Übrige je Position = Ersatz-Niveau
   const used=new Set(),ord=[...L.slots].sort((a,b)=>ELIG[a].length-ELIG[b].length);
-  for(const s of ord){const lv=opt?.lvl;let n=Math.round(L.T*(typeof lv==='object'?lv[s]??1.5:lv??1.5));for(const x of P){if(!n)break;if(!used.has(x)&&x.p.some(p=>ELIG[s].includes(p))){used.add(x);n--}}}
+  for(const s of ord){const lv=opt?.lvl;let n=Math.round(L.T*(typeof lv==='object'?lv[s]??2:lv??2));for(const x of P){if(!n)break;if(!used.has(x)&&x.p.some(p=>ELIG[s].includes(p))){used.add(x);n--}}}
   const base={};for(const p of use){const f=P.find(x=>!used.has(x)&&x.p.includes(p));base[p]=f?f.v:0}
   // Niveau auf dem Waiver nach dem Draft
   const free={},rest=P.filter(x=>x.adp<999).sort((a,b)=>a.adp-b.adp).slice(L.T*L.R);for(const p of use){free[p]=Math.min(base[p],rest.filter(x=>x.p.includes(p)).reduce((m,x)=>Math.max(m,x.v),0)||base[p]*0.6)}
@@ -62,9 +62,12 @@ const SD0=0.25,SD1=4;
 function survive(av,k,idp,n){n=n||200;const A=av.filter(x=>x.adp<999).sort((a,b)=>a.adp-b.adp).slice(0,k*3+60),z=new Map(),r=rng(4711+k);if(k<=0)return ()=>1;
   for(let i=0;i<n;i++)A.map(x=>({x,a:x.adp*(1+SD0*gauss(r))+SD1*gauss(r)})).sort((a,b)=>a.a-b.a).slice(0,k).forEach(o=>z.set(o.x,(z.get(o.x)||0)+1));
   return x=>{const q=1-(z.get(x)||0)/n;return idp?0.57+0.38*q:q}}
+/* Bedarf der Gegner: btw = Positionszahlen der Teams, die bis zum nächsten eigenen Pick dran sind. Haben sie QB/TE/K/DEF schon besetzt, bleibt so ein Spieler eher übrig (andere Positionen schwächer) */
+function rivals(C,q,btw){if(!btw?.length)return q;const f={};for(const p of C.use)f[p]=btw.filter(c=>(c[p]||0)>=Math.max(1,C.own[p])).length/btw.length;
+  return x=>1-(1-q(x))*(1-.5*f[x.p[0]]*(['QB','TE','K','DEF'].includes(x.p[0])?1:.4))}
 /* Empfehlung: verfügbare Spieler nach Wert für diesen Kader (need). left = eigene Picks, die noch kommen (dieser mitgezählt).
-   q = Chance, dass er beim nächsten eigenen Pick noch da ist: wer warten kann, rutscht nach hinten (0,75) – zusammen mit dem Ersatz-Niveau
-   bei 1,5 × Startplätzen im Rückblick 2021–26 (draft_exp.js, Runde 2) in Offense +0,8 %, IDP +1,9 %, Bestball +1,5 % mehr Punkte, gegen drei Gegnertypen.
+   q = Chance, dass er beim nächsten eigenen Pick noch da ist (am besten über rivals): wer warten kann, rutscht nach hinten (0,6), Ersatz-Niveau bei 2 × Startplätzen.
+   Geprüft an 986 echten Drafts 2021–26 (draft_exp.js REAL=1): +3,5 % Punkte gegen die Menschen davor, diese Werte noch einmal +0,5 % (6/6 Jahre).
    Das Durchspielen des restlichen Drafts je Kandidat (Test 26.12.2026) war nicht besser als diese einfache Regel.
    Kicker/Defense erst, wenn nur noch so viele eigene Picks übrig sind wie offene K-/DEF-Plätze; IDP erst ab Runde 6 (nur Ligen mit RB-Platz).
    Rückblick 2021–26: K/DEF spät ±0, IDP ab Runde 6 +0,1 % (6/6 Jahre). rd = laufende Draft-Runde (bei getauschten Picks nicht aus left ableitbar). Ohne left (Rookie-/Ergänzungsdraft) keine Sperre. */
@@ -72,7 +75,7 @@ const IDPFROM=6;
 function recommend(C,av,R,left,bb,q,rd){const cnt=counts(R),op=open(C,R),must=op.length>=left&&left>0?new Set(op.flatMap(s=>ELIG[s])):null;
   const nk=op.filter(s=>s==='K'||s==='DEF').length,kd=left>nk,idp=left>0&&(rd||C.L.R-left+1)<IDPFROM&&C.L.slots.includes('RB');
   const ok=x=>{const p=x.p[0];if((p==='K'||p==='DEF')&&left>0&&kd)return false;return must?x.p.some(p=>must.has(p)):!(idp&&(p==='DL'||p==='LB'||p==='DB'))};
-  return av.map(x=>{const s=need(C,cnt,x,bb);return {x,s:q&&s>0?s*(1-0.75*q(x)):s}}).map(({x,s})=>({x,s,ok:ok(x)})).sort((a,b)=>b.ok-a.ok||b.s-a.s)}
-const api={ELIG,POS,score,slotsOf,seatAt,prep,lineup,open,need,counts,greedy,oppPick,recommend,survive,K0,rng,gauss};
+  return av.map(x=>{const s=need(C,cnt,x,bb);return {x,s:q&&s>0?s*(1-0.6*q(x)):s}}).map(({x,s})=>({x,s,ok:ok(x)})).sort((a,b)=>b.ok-a.ok||b.s-a.s)}
+const api={ELIG,POS,score,slotsOf,seatAt,prep,lineup,open,need,counts,greedy,oppPick,recommend,rivals,survive,K0,rng,gauss};
 if(typeof module!=='undefined')module.exports=api;else root.DC=api;
 })(typeof window!=='undefined'?window:this);
