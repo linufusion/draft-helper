@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Draft-Helfer</title><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Draft-Helfer">
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#f5f4ef;--card:#fff;--ink:#1b1f1c;--mut:#646b65;--line:#dcdcd3;--acc:#1f6b3a;--on:#fff;--soft:#e6eee7;--good:#1d5fa8;--bad:#b4560c;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#131614;--card:#1c201d;--ink:#e9ece8;--mut:#9ba39c;--line:#323832;--acc:#6dbd88;--on:#0f1a12;--soft:#22302680;--good:#82b4ee;--bad:#eda066;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:0 16px max(32px,env(safe-area-inset-bottom))}
+main,header{max-width:1040px;margin:0 auto}header{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 0}
+h1{font-size:20px;margin:0;overflow-wrap:anywhere}h2{font-size:15px;margin:0 0 8px}button,input,select{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px;min-height:42px;cursor:pointer}button.p{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:600}
+button[aria-pressed=true]{background:var(--acc);color:var(--on);border-color:var(--acc)}button:disabled{opacity:.45;cursor:default}:focus-visible{outline:3px solid var(--good);outline-offset:2px}
+input,select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:42px;min-width:0;width:100%}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}.mut{color:var(--mut)}.sm{font-size:13.5px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.stat{font-weight:600;padding:11px 16px;border-radius:12px;background:var(--soft);margin-bottom:14px}.stat.me{background:var(--acc);color:var(--on);font-size:19px}
+.big{font-size:30px;line-height:1.15;font-weight:700;margin:2px 0 4px;text-wrap:balance}.why{margin:10px 0 0;padding-left:19px}.why li{margin:3px 0}
+.grid{display:grid;gap:14px;align-items:start}.grid>*{min-width:0}@media(min-width:820px){.grid{grid-template-columns:1.55fr 1fr}}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:8px 6px;border-top:1px solid var(--line);text-align:right;vertical-align:top}th{font-size:12.5px;color:var(--mut);font-weight:500;border:0}td:first-child,th:first-child{text-align:left;padding-left:0}td:last-child,th:last-child{padding-right:0}
+.pos{display:inline-block;min-width:34px;text-align:center;font-size:12px;font-weight:600;border:1px solid var(--line);border-radius:5px;padding:0 4px;margin-right:6px}.good{color:var(--good)}.bad{color:var(--bad)}
+.dl{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line)}.dl:first-of-type{border:0}.dl span:first-child{color:var(--mut);min-width:68px}.dl span:last-child{text-align:right}
+.lst button{display:block;width:100%;text-align:left;margin-bottom:8px}.err{color:var(--bad)}[hidden]{display:none!important}
+</style></head><body>
+<header><h1 id="ttl">Draft-Helfer</h1><button id="back" hidden>Anderer Draft</button></header>
+<main>
+<section id="setup">
+ <form class="card" id="fu"><h2><label for="usr">Dein Sleeper-Name</label></h2><div class="row" style="flex-wrap:nowrap"><input id="usr" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="p">Drafts laden</button></div></form>
+ <form class="card" id="fl"><h2><label for="url">Oder Link zum Draft (auch Mock-Drafts)</label></h2><div class="row" style="flex-wrap:nowrap"><input id="url" placeholder="https://sleeper.com/draft/nfl/…" autocomplete="off"><button>Öffnen</button></div></form>
+ <div id="msg" class="mut" role="status"></div><div id="lst" class="lst"></div>
+</section>
+<section id="live" hidden>
+ <div id="stat" class="stat" role="status" aria-live="polite"></div>
+ <div id="replay" class="card" hidden><h2>Draft nachspielen</h2><p class="sm mut" style="margin:0 0 10px">Dieser Draft ist vorbei. Du kannst ihn Pick für Pick durchgehen. Die Prognosen für Offense stammen von vor der Saison, die für IDP wurden während der Saison aktualisiert.</p><div class="row"><button id="rp">← Mein voriger Pick</button><button id="rn">Mein nächster Pick →</button></div><div id="real" class="sm" style="margin-top:10px"></div></div>
+ <div class="card" id="seatc" hidden><h2><label for="seat">Auf welchem Platz pickst du?</label></h2><select id="seat"></select></div>
+ <div id="note" class="sm mut" style="margin-bottom:14px"></div>
+ <div class="grid"><div>
+  <div class="card" id="top"></div>
+  <div class="card"><div class="row" id="flt" style="margin-bottom:10px"></div><input id="q" type="search" placeholder="Spieler suchen" aria-label="Spieler suchen" style="margin-bottom:6px"><table><thead><tr><th>Noch zu haben</th><th>Punkte</th><th>ADP</th><th id="hn">Noch da</th></tr></thead><tbody id="tb"></tbody></table></div>
+ </div><div>
+  <div class="card"><h2>Mein Kader</h2><div id="team"></div></div>
+  <div class="card"><h2>Letzte Picks</h2><div id="last"></div></div>
+ </div></div>
+</section></main>
+<script src="core.js"></script>
+<script>
+'use strict';
+const API='https://api.sleeper.app',$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k){try{return JSON.parse(localStorage.getItem('dh_'+k))}catch{return null}},set(k,v){try{localStorage.setItem('dh_'+k,JSON.stringify(v))}catch{}}};
+async function get(p,live){const c=new AbortController(),t=setTimeout(()=>c.abort(),live?9000:45000);try{const r=await fetch(API+p+(live?(p.includes('?')?'&':'?')+'_='+Date.now():''),{cache:live?'no-store':'default',signal:c.signal});if(!r.ok)throw Error('Sleeper antwortet mit Fehler '+r.status);return await r.json()}finally{clearTimeout(t)}}
+const GRP={DE:'DL',DT:'DL',NT:'DL',OLB:'LB',ILB:'LB',CB:'DB',S:'DB',SS:'DB',FS:'DB'};
+const SLOT={FLEX:'Flex',WRRB_FLEX:'RB/WR',REC_FLEX:'WR/TE',SUPER_FLEX:'Superflex',IDP_FLEX:'IDP-Flex',DEF:'Def'};
+// Wertung, wenn der Draft zu keiner Liga gehört (Mock): Sleeper-Standard; Empfang je nach Draft-Art
+const BASE={pass_yd:.04,pass_td:4,pass_int:-1,pass_2pt:2,rush_yd:.1,rush_td:6,rush_2pt:2,rec_yd:.1,rec_td:6,rec_2pt:2,fum_lost:-2,fgm_0_19:3,fgm_20_29:3,fgm_30_39:3,fgm_40_49:4,fgm_50p:5,xpm:1,fgmiss:-1,xpmiss:-1,sack:1,int:2,fum_rec:2,def_td:6,safe:2,blk_kick:2,idp_tkl_solo:1,idp_tkl_ast:.5,idp_sack:2,idp_int:2,idp_ff:1,idp_fum_rec:1,idp_pass_def:1,idp_tkl_loss:1,idp_qb_hit:1};
+let S=null,timer=null,flt='',user=LS.get('user'),gen=0;
+const msg=(t,e)=>{$('#msg').textContent=t||'';$('#msg').className=e?'err':'mut'};
+const de=n=>Math.round(n).toLocaleString('de-DE'),pn=(no,T)=>Math.ceil(no/T)+'.'+String((no-1)%T+1).padStart(2,'0');
+const STAT={pre_draft:'noch nicht gestartet',drafting:'läuft',paused:'pausiert',complete:'beendet'};
+
+async function loadUser(name){msg('Lade Drafts …');$('#lst').innerHTML='';try{const u=await get('/v1/user/'+encodeURIComponent(name.trim()));if(!u?.user_id)throw Error('Den Namen „'+name+'“ kennt Sleeper nicht.');
+  user={id:u.user_id,name:u.display_name||name};LS.set('user',user);const y=new Date().getFullYear();
+  const L=(await Promise.all([y+1,y].map(s=>get(`/v1/user/${user.id}/drafts/nfl/${s}`).catch(()=>[])))).flat().filter(Boolean);const o={drafting:0,paused:1,pre_draft:2,complete:3};
+  L.sort((a,b)=>o[a.status]-o[b.status]||(b.start_time||b.created||0)-(a.start_time||a.created||0));msg(L.length?'':'Keine Drafts gefunden. Mock-Drafts bitte über den Link öffnen.');
+  $('#lst').innerHTML=L.map(d=>`<button data-id="${esc(d.draft_id)}"><b>${esc(d.metadata?.name||'Draft')}</b> <span class="mut sm">${esc(d.season)} · ${esc(d.settings.teams)} Teams, ${esc(d.settings.rounds)} Runden · ${STAT[d.status]||esc(d.status)}</span></button>`).join('')}catch(e){msg(e.message,1)}}
+
+/* Prognosen: je Saison einmal am Tag laden, nur nötige Felder behalten */
+const PJ={};
+async function proj(season){if(PJ[season])return PJ[season];const q=DC.POS.map(p=>'position[]='+p).join('&');const d=await get(`/projections/nfl/${season}?season_type=regular&${q}`);
+  return PJ[season]=d.map(r=>{const p=r.player||{};return{id:r.player_id,n:((p.first_name||'')+' '+(p.last_name||'')).trim(),p:[...new Set((p.fantasy_positions||[p.position]).map(x=>GRP[x]||x))].filter(x=>DC.POS.includes(x)),t:r.team||p.team||'',inj:p.injury_status,ye:p.years_exp,s:r.stats||{}}}).filter(x=>x.p.length)}
+
+async function openDraft(id){const g=++gen;clearTimeout(timer);S=null;msg('Lade Draft und Prognosen …');try{
+  const d=await get('/v1/draft/'+id,1);if(!d?.settings)throw Error('Diesen Draft gibt es nicht.');
+  const lid=d.league_id&&d.league_id!=='0'?d.league_id:null;
+  const [picks,tp,l,ros,P]=await Promise.all([get(`/v1/draft/${id}/picks`,1),get(`/v1/draft/${id}/traded_picks`,1).catch(()=>[]),lid?get('/v1/league/'+lid).catch(()=>null):null,lid?get(`/v1/league/${lid}/rosters`).catch(()=>[]):[],proj(d.season)]);
+  const st=d.metadata?.scoring_type||'ppr',s=d.settings,dyn=l?.settings?.type===2||st.startsWith('dynasty'),sc=l?.scoring_settings||{...BASE,rec:st.includes('half')?.5:st.includes('std')?0:1};
+  let slots=DC.slotsOf(s);const lp=(l?.roster_positions||[]).filter(x=>DC.ELIG[x]);if(lp.length)slots=lp;   // Ligaplätze gehen vor (Rookie-Drafts)
+  if(!slots.length)throw Error('Für diesen Draft sind keine Startplätze hinterlegt.');
+  const idp=slots.some(x=>['DL','LB','DB','IDP_FLEX'].includes(x)),qb2=slots.includes('SUPER_FLEX')||slots.filter(x=>x==='QB').length>1;
+  const rec=+sc.rec||0,sfx=rec>=.75?'ppr':rec>=.25?'half_ppr':'std';const keys=idp?['adp_idp_1qb','adp_idp']:dyn?[qb2?'adp_dynasty_2qb':'adp_dynasty_'+sfx]:qb2?['adp_2qb']:['adp_'+sfx];
+  const adp=x=>{for(const k of keys)if(x.s[k]>0&&x.s[k]<999)return x.s[k];return 999};
+  let pool=P.map(x=>({id:x.id,n:x.n,p:x.p,t:x.t,inj:x.inj,ye:x.ye,pts:DC.score(x.s,sc),adp:adp(x)})),note=[];
+  // Prognosen gibt es erst ab dem Sommer: vorher Punkte über den ADP-Rang aus der Kurve der letzten Saison
+  if(pool.filter(x=>x.pts>40).length<150){const V=await proj(String(+d.season-1));for(const p of DC.POS){const c=V.filter(x=>x.p[0]===p).map(x=>DC.score(x.s,sc)).sort((a,b)=>b-a);
+      pool.filter(x=>x.p[0]===p).sort((a,b)=>a.adp-b.adp).forEach((x,i)=>x.pts=x.adp<999?c[i]||0:0)}note.push(`Für ${d.season} gibt es noch keine Prognosen. Die Punkte sind aus der durchschnittlichen Draftposition (ADP) geschätzt.`)}
+  if(dyn){const D=await fetch('dynasty.json').then(r=>r.json()).catch(()=>null);if(D){for(const p of DC.POS){const A=pool.filter(x=>x.p[0]===p),c=A.map(x=>x.pts).sort((a,b)=>b-a),I=['DL','LB','DB'].includes(p);
+      A.forEach(x=>{const e=D.p[x.id];x.now=x.pts;if(!e){x.pts*=.6;return}const f=c[Math.min(c.length-1,Math.round(e[0])-1)]||0,w=I?.55:.8;x.pts=(w*f+(1-w)*x.pts)*(I&&e[1]?Math.max(.3,1+.04*(26-e[1])):1)})}
+    note.push(`Dynasty: Der Wert mischt Prognose und Dynasty-Rang (Stand ${D.asof.split('-').reverse().join('.')}).`)}else note.push('Die Dynasty-Ränge fehlen, es zählt nur die Prognose für diese Saison.')}
+  if(s.player_type===1){pool=pool.filter(x=>x.ye===0||x.ye==null);note.push('Nur Rookies.')}else if(s.player_type===2)pool=pool.filter(x=>x.ye>0);
+  pool=pool.filter(x=>x.pts>0||x.adp<999);
+  if(g!==gen)return;
+  const T=s.teams,L={T,R:s.rounds,slots};
+  // Ergänzungs-Drafts (Rookies): bestehende Kader zählen für den Bedarf, deren Spieler sind vergeben
+  const drafted=new Set(picks.map(p=>p.player_id)),old={};if(s.player_type===1||s.player_type===2)for(const r of ros||[])old[r.roster_id]=(r.players||[]).filter(x=>!drafted.has(x));
+  const full=P.map(x=>({id:x.id,n:x.n,p:x.p,t:x.t,pts:DC.score(x.s,sc),adp:999}));
+  const kept=Object.values(old).flat().length;S={id,d,l,ros:ros||[],picks,tp:tp||[],T,bb:!!l?.settings?.best_ball,idp,dyn,note,old,all:Object.fromEntries(full.map(x=>[x.id,x])),C:DC.prep(kept?pool.concat(full.filter(x=>!pool.some(y=>y.id===x.id)&&Object.values(old).flat().includes(x.id))):pool,L),view:null,fail:0};
+  S.C.L.R=Math.max(s.rounds,slots.length);S.by=Object.fromEntries(S.C.P.map(x=>[x.id,x]));
+  S.seat=(user&&d.draft_order?.[user.id])||LS.get('seat_'+id)||null;
+  if(d.status==='complete'){S.view=1;S.view=nextMine(1)||1}
+  $('#setup').hidden=true;$('#live').hidden=false;$('#back').hidden=false;$('#ttl').textContent=d.metadata?.name||'Draft';
+  $('#seatc').hidden=!!(user&&d.draft_order?.[user.id]);$('#seat').innerHTML='<option value="">Bitte wählen</option>'+[...Array(T)].map((_,i)=>`<option ${S.seat===i+1?'selected':''}>${i+1}</option>`).join('');
+  $('#replay').hidden=d.status!=='complete';flt='';$('#q').value='';location.hash=id;msg('');draw();if(d.status!=='complete'){tick();try{navigator.wakeLock?.request('screen').catch(()=>{})}catch{}}
+ }catch(e){if(g===gen){msg(e.name==='AbortError'?'Sleeper hat nicht rechtzeitig geantwortet. Bitte noch einmal versuchen.':e.message,1);$('#setup').hidden=false;$('#live').hidden=true}}}
+
+/* Wer pickt? Startplatz laut Reihenfolge, getauschte Picks über die Kader-Nummer */
+const ridOf=seat=>S.d.slot_to_roster_id?.[seat]??seat;
+const seatOf=no=>DC.seatAt(no,S.T,S.d.type,S.d.settings.reversal_round||0);
+function owner(no){const p=S.picks[no-1];if(p&&p.pick_no===no&&p.roster_id!=null)return p.roster_id;const r=ridOf(seatOf(no)),t=S.tp.find(x=>x.round===Math.ceil(no/S.T)&&x.roster_id===r&&String(x.season)===String(S.d.season));return t?t.owner_id:r}
+const isMine=no=>{if(!S.seat)return false;const p=S.picks[no-1];return p&&p.roster_id==null?p.draft_slot===S.seat:owner(no)===ridOf(S.seat)};
+const total=()=>S.T*S.d.settings.rounds;
+const nextMine=from=>{for(let n=from;n<=total();n++)if(isMine(n)&&!(S.view==null&&S.picks.some(p=>p.pick_no===n)))return n;return null};
+
+let busy=false;
+async function tick(){clearTimeout(timer);const s=S;if(!s||s.view!=null)return;if(busy){timer=setTimeout(tick,1000);return}busy=true;let wait=5000;
+  try{const [pk,d,tp]=await Promise.all([get(`/v1/draft/${s.id}/picks`,1),get('/v1/draft/'+s.id,1),s.n%6===0?get(`/v1/draft/${s.id}/traded_picks`,1).catch(()=>s.tp):s.tp]);if(s!==S)return;
+    s.n=(s.n||0)+1;const ch=pk.length!==s.picks.length||pk.at(-1)?.player_id!==s.picks.at(-1)?.player_id||d.status!==s.d.status||tp.length!==s.tp.length||JSON.stringify(d.draft_order)!==JSON.stringify(s.d.draft_order)||s.fail>0;s.picks=pk;s.d=d;s.tp=tp;s.fail=0;
+    if(user&&d.draft_order?.[user.id]){s.seat=d.draft_order[user.id];$('#seatc').hidden=true}s.at=Date.now();if(ch)draw();
+    const no=pk.length+1,n=nextMine(no);wait=d.status!=='drafting'?15000:n&&n-no<=2?2500:5000;if(d.status==='complete')return}
+  catch(e){s.fail++;wait=Math.min(30000,4000*s.fail);if(s===S)drawStat()}
+  finally{busy=false;if(s===S&&s.d.status!=='complete')timer=setTimeout(tick,document.hidden?20000:wait)}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S&&S.view==null)tick()});
+
+// Nummer des Picks, der gerade ansteht (vorab gesetzte Keeper überspringen)
+const cur=()=>{if(S.view!=null)return S.view;const h=new Set(S.picks.map(p=>p.pick_no));let n=1;while(h.has(n))n++;return n};
+let was=null;
+function drawStat(){const no=cur(),n=nextMine(no),el=$('#stat'),mine=n===no&&(S.view!=null||S.d.status==='drafting');let t;
+  if(S.view!=null)t=S.seat?`Pick ${pn(no,S.T)} – du bist dran`:'Wähle deinen Platz, um den Draft nachzuspielen';else if(S.d.status==='complete'||no>total())t='Der Draft ist beendet';
+  else if(S.d.status==='pre_draft')t='Der Draft hat noch nicht begonnen'+(n?`. Dein erster Pick: ${pn(n,S.T)}`:'');
+  else t=(S.d.status==='paused'?'Pausiert. ':'')+(mine?`Du bist dran – Pick ${pn(no,S.T)}`:n?`Pick ${pn(no,S.T)} läuft. ${n-no===1?'Danach bist du dran':`Noch ${n-no} Picks, dann bist du dran (${pn(n,S.T)})`}`:S.seat?'Du hast keine Picks mehr':`Pick ${pn(no,S.T)} läuft`);
+  if(S.fail)t+=' · Verbindung zu Sleeper gestört, letzter Stand '+(S.at?new Date(S.at).toLocaleTimeString('de-DE'):'beim Öffnen');
+  if(el.textContent!==t)el.textContent=t;el.classList.toggle('me',mine);document.title=mine&&S.view==null?'DU BIST DRAN':'Draft-Helfer';if(mine&&was!==no&&S.view==null){try{navigator.vibrate?.([200,100,200])}catch{}}was=mine?no:null}
+
+const pl=x=>`<span class="pos">${esc(x.p.join('/'))}</span>${esc(x.n)} <span class="mut sm">${esc(x.t||'ohne Team')}${x.inj&&S.view==null?` · <span class="bad">${esc(x.inj)}</span>`:''}</span>`;
+function draw(){const C=S.C,no=cur(),done=S.picks.filter(p=>S.view==null||p.pick_no<no),taken=new Set(done.map(p=>p.player_id));Object.values(S.old).flat().forEach(x=>taken.add(x));
+  const get1=id=>S.by[id]||(S.all[id]&&{...S.all[id],v:0,vor:0,p:S.all[id].p.filter(p=>C.use.includes(p))});
+  const mineP=done.filter(p=>S.seat&&(p.roster_id!=null?p.roster_id===ridOf(S.seat):p.draft_slot===S.seat)).map(p=>get1(p.player_id)).filter(x=>x&&x.p.length);
+  const R=mineP.concat((S.old[ridOf(S.seat)]||[]).map(get1).filter(x=>x&&x.p.length));
+  const n1=nextMine(no),n2=n1?nextMine(n1+1):null;let left=0;for(let k=no;k<=total();k++)if(isMine(k)&&!(S.view==null&&S.picks.some(p=>p.pick_no===k)))left++;
+  drawStat();$('#note').textContent=S.note.join(' ');
+  const av=C.P.filter(x=>!taken.has(x.id));const others=(a,b)=>{let k=0;for(let i=a;i<b;i++)if(!isMine(i))k++;return k};
+  // Bin ich dran: Chance bis zu meinem übernächsten Pick; sonst: ob er bis zu meinem nächsten Pick noch da ist
+  const on=n1===no,tgt=on?n2:n1,sv=tgt?DC.survive(av,others(on?no+1:no,tgt),S.idp):null;S.sv=sv;S.av=av;S.tgt=tgt;
+  const rec=DC.recommend(C,av,R,S.seat&&!S.d.settings.player_type?left:0,S.bb,on&&tgt&&!S.idp?sv:null);S.rec=rec;
+  const best=rec.slice(0,1).concat(rec.slice(1).filter((r,i,a)=>r.ok&&a.slice(0,i).filter(z=>z.x.p[0]===r.x.p[0]).length<2)).slice(0,6),h=best[0];
+  const op=DC.open(C,R),fits=x=>op.find(s=>x.p.some(p=>DC.ELIG[s].includes(p)));
+  const lbl=S.dyn?'Wertpunkte':'Punkte';
+  const why=r=>{const x=r.x,o=[],f=fits(x),P0=x.p.reduce((a,b)=>C.base[b]<C.base[a]?b:a),v=x.v-C.base[P0];const nx=av.find(y=>y!==x&&y.p[0]===x.p[0]);
+    if(v>0)o.push(`${de(v)} ${lbl} mehr als ein Ersatz-${P0} in dieser Liga`);if(f)o.push(`Füllt deinen freien Platz ${SLOT[f]||f}`);else if(S.seat)o.push('Verstärkt deine Bank');
+    if(nx&&x.v-nx.v>8)o.push(`Danach fällt es bei ${x.p[0]} ab: der nächste liegt ${de(x.v-nx.v)} ${lbl} dahinter`);
+    if(x.adp<999&&no-x.adp>=S.T*.5)o.push(`Geht sonst um Pick ${de(x.adp)}, er ist also gefallen`);
+    if(sv&&tgt){const q=sv(x);o.push(on?(q>=.8?`Bleibt wohl bis zu deinem nächsten Pick ${pn(tgt,S.T)} (${de(q*100)} %), du könntest warten`:`Bei deinem nächsten Pick ${pn(tgt,S.T)} zu ${de(q*100)} % noch da`):`Bei deinem Pick ${pn(tgt,S.T)} zu ${de(q*100)} % noch da`)}return o};
+  const over=S.view==null&&(S.d.status==='complete'||(S.seat&&!n1));
+  $('#top').innerHTML=over||!h?'<p style="margin:0">Alle deine Picks sind gemacht.</p>':`<div class="mut">${on||S.view!=null?'Nimm jetzt':'Wärst du jetzt dran'}</div><div class="big">${esc(h.x.n)}</div><div><span class="pos">${esc(h.x.p.join('/'))}</span>${esc(h.x.t||'ohne Team')}${h.x.inj&&S.view==null?` · <span class="bad">${esc(h.x.inj)}</span>`:''}</div><ul class="why">${why(h).map(z=>`<li>${esc(z)}</li>`).join('')}</ul>
+   <table style="margin-top:14px"><thead><tr><th>Alternativen</th><th>Nutzen</th><th>${tgt?'Noch da '+pn(tgt,S.T):'Noch da'}</th></tr></thead><tbody>${best.slice(1).map(r=>`<tr><td>${pl(r.x)}</td><td>${h.s>0?de(Math.max(0,r.s/h.s*100))+' %':'–'}</td><td>${sv?de(sv(r.x)*100)+' %':'–'}</td></tr>`).join('')}</tbody></table>`;
+  const lu=DC.lineup(C,R,x=>x.v),st=new Set(lu.at.filter(Boolean)),ix=C.ord.map((s,k)=>[s,lu.at[k]]).sort((a,b)=>C.L.slots.indexOf(a[0])-C.L.slots.indexOf(b[0]));
+  $('#team').innerHTML=S.seat?ix.map(([s,x])=>`<div class="dl"><span>${SLOT[s]||s}</span><span>${x?esc(x.n)+' <span class="mut sm">'+esc(x.t)+'</span>':'<span class="mut">offen</span>'}</span></div>`).join('')+R.filter(x=>!st.has(x)).map(x=>`<div class="dl"><span>Bank</span><span>${esc(x.n)} <span class="mut sm">${esc(x.p.join('/'))}</span></span></div>`).join(''):'<p class="mut" style="margin:0">Wähle oben deinen Platz.</p>';
+  $('#last').innerHTML=done.slice(-10).reverse().map(p=>`<div class="dl"><span>${pn(p.pick_no,S.T)}</span><span>${esc((p.metadata?.first_name||'')+' '+(p.metadata?.last_name||''))} <span class="mut sm">${esc(p.metadata?.position||'')}</span></span></div>`).join('')||'<p class="mut" style="margin:0">Noch keine Picks.</p>';
+  if(S.view!=null){const p=S.picks.find(p=>p.pick_no===no);$('#real').innerHTML=p&&S.seat?`Damals genommen: <b>${esc(p.metadata.first_name+' '+p.metadata.last_name)}</b> (${esc(p.metadata.position)})`:'';let pv=false;for(let k=no-1;k>0;k--)if(isMine(k)){pv=true;break}$('#rp').disabled=!pv;$('#rn').disabled=!n2}
+  const F=['',...C.use];$('#flt').innerHTML=F.map(p=>`<button data-p="${p}" aria-pressed="${p===flt}" style="padding:6px 11px">${p||'Alle'}</button>`).join('');list()}
+function list(){const q=$('#q').value.trim().toLowerCase();$('#hn').textContent=S.tgt?'Noch da '+pn(S.tgt,S.T):'Noch da';
+  // „Alle“ nach Empfehlung, einzelne Position nach Wert
+  const L=(flt?S.av.filter(x=>x.p.includes(flt)):S.rec.map(r=>r.x)).filter(x=>!q||x.n.toLowerCase().includes(q)).slice(0,40);
+  $('#tb').innerHTML=L.map(x=>`<tr><td>${pl(x)}</td><td>${de(x.v)}</td><td>${x.adp<999?de(x.adp):'–'}</td><td>${S.sv?de(S.sv(x)*100)+' %':'–'}</td></tr>`).join('')||'<tr><td colspan="4" class="mut">Kein passender Spieler mehr da.</td></tr>'}
+$('#fu').onsubmit=e=>{e.preventDefault();const v=$('#usr').value;if(v.trim())loadUser(v)};
+$('#fl').onsubmit=e=>{e.preventDefault();const m=$('#url').value.match(/\d{12,}/);m?openDraft(m[0]):msg('Darin steckt keine Draft-Nummer. Kopiere den Link aus Sleeper im Browser.',1)};
+$('#lst').onclick=e=>{const b=e.target.closest('button');if(b)openDraft(b.dataset.id)};
+$('#flt').onclick=e=>{const b=e.target.closest('button');if(b){flt=b.dataset.p;$('#flt').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));list()}};$('#q').oninput=list;
+$('#seat').onchange=e=>{S.seat=+e.target.value||null;LS.set('seat_'+S.id,S.seat);if(S.view!=null)S.view=nextMine(1)||1;draw()};
+$('#rn').onclick=()=>{const n=nextMine(S.view+1);if(n){S.view=n;draw()}};$('#rp').onclick=()=>{for(let k=S.view-1;k>0;k--)if(isMine(k)){S.view=k;draw();return}};
+$('#back').onclick=()=>{gen++;clearTimeout(timer);S=null;location.hash='';document.title='Draft-Helfer';$('#ttl').textContent='Draft-Helfer';$('#live').hidden=true;$('#setup').hidden=false;$('#back').hidden=true;if(user)loadUser(user.name)};
+if(user){$('#usr').value=user.name;if(!/^#\d{12,}$/.test(location.hash))loadUser(user.name)}if(/^#\d{12,}$/.test(location.hash))openDraft(location.hash.slice(1));
+</script></body></html>
