@@ -40,7 +40,7 @@ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,t
   <div class="card"><h2>Letzte Picks</h2><div id="last"></div></div>
  </div></div>
 </section></main>
-<script src="core.js"></script>
+<script src="core.js?v=2"></script>
 <script>
 'use strict';
 const API='https://api.sleeper.app',$=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -137,7 +137,7 @@ function draw(){const C=S.C,no=cur(),done=S.picks.filter(p=>S.view==null||p.pick
   const av=C.P.filter(x=>!taken.has(x.id));const others=(a,b)=>{let k=0;for(let i=a;i<b;i++)if(!isMine(i))k++;return k};
   // Bin ich dran: Chance bis zu meinem übernächsten Pick; sonst: ob er bis zu meinem nächsten Pick noch da ist
   const on=n1===no,tgt=on?n2:n1,sv=tgt?DC.survive(av,others(on?no+1:no,tgt),S.idp):null;S.sv=sv;S.av=av;S.tgt=tgt;
-  const rec=DC.recommend(C,av,R,S.seat&&!S.d.settings.player_type?left:0,S.bb,on&&tgt&&!S.idp?sv:null);S.rec=rec;
+  const rec=DC.recommend(C,av,R,S.seat&&!S.d.settings.player_type?left:0,S.bb,on&&tgt?sv:null);S.rec=rec;
   const best=rec.slice(0,1).concat(rec.slice(1).filter((r,i,a)=>r.ok&&a.slice(0,i).filter(z=>z.x.p[0]===r.x.p[0]).length<2)).slice(0,6),h=best[0];
   const op=DC.open(C,R),fits=x=>op.find(s=>x.p.some(p=>DC.ELIG[s].includes(p)));
   const lbl=S.dyn?'Wertpunkte':'Punkte';

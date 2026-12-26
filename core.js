@@ -1,4 +1,4 @@
-/* Rechenkern des Live-Draft-Helfers. Läuft im Browser (window.DC) und in Node (draft_bt.js). Keine Netzzugriffe.
+/* Rechenkern des Live-Draft-Helfers. Läuft im Browser (window.DC) und in Node (draft_exp.js). Keine Netzzugriffe.
    Spieler: {id,n,p:[Positionen],t,pts (Saisonpunkte in Liga-Wertung),adp,v (Wert zum Rechnen, s. prep)} */
 (function(root){'use strict';
 const ELIG={QB:['QB'],RB:['RB'],WR:['WR'],TE:['TE'],K:['K'],DEF:['DEF'],DL:['DL'],LB:['LB'],DB:['DB'],FLEX:['RB','WR','TE'],WRRB_FLEX:['RB','WR'],REC_FLEX:['WR','TE'],SUPER_FLEX:['QB','RB','WR','TE'],IDP_FLEX:['DL','LB','DB']};
@@ -21,7 +21,7 @@ function prep(P,L,opt){const w=opt?.w??0,use=POS.filter(p=>L.slots.some(s=>ELIG[
   P.sort((a,b)=>b.v-a.v);
   // Startplätze aller Teams mit den besten Spielern füllen: feste Plätze zuerst, dann Flex; der beste Übrige je Position = Ersatz-Niveau
   const used=new Set(),ord=[...L.slots].sort((a,b)=>ELIG[a].length-ELIG[b].length);
-  for(const s of ord){let n=L.T;for(const x of P){if(!n)break;if(!used.has(x)&&x.p.some(p=>ELIG[s].includes(p))){used.add(x);n--}}}
+  for(const s of ord){let n=Math.round(L.T*(opt?.lvl??1.5));for(const x of P){if(!n)break;if(!used.has(x)&&x.p.some(p=>ELIG[s].includes(p))){used.add(x);n--}}}
   const base={};for(const p of use){const f=P.find(x=>!used.has(x)&&x.p.includes(p));base[p]=f?f.v:0}
   // Niveau auf dem Waiver nach dem Draft
   const free={},rest=P.filter(x=>x.adp<999).sort((a,b)=>a.adp-b.adp).slice(L.T*L.R);for(const p of use){free[p]=Math.min(base[p],rest.filter(x=>x.p.includes(p)).reduce((m,x)=>Math.max(m,x.v),0)||base[p]*0.6)}
@@ -40,12 +40,13 @@ function lineup(C,R,val,fill){const S=C.ord,at=new Array(S.length).fill(null);R=
 // Offene Pflichtplätze eines Kaders: welche Startplätze sind noch leer
 const open=(C,R)=>lineup(C,R,x=>x.v).at.map((x,k)=>x?null:C.ord[k]).filter(Boolean);
 /* Wert eines Spielers für einen Kader: voller Mehrwert, wenn ein passender Startplatz frei ist, sonst Bank (nimmt je Tiefe ab) */
-function need(C,cnt,x,bb){let best=-1e9;for(const p of x.p){const vor=x.v-C.base[p];const have=cnt[p]||0,own=C.own[p],fx=C.start[p]-own;let m;
+const K0={bench:.45,bb:.6,dq:.45,d:.75,fr:.15};
+function need(C,cnt,x,bb){const k=C.k||K0;let best=-1e9;for(const p of x.p){const vor=x.v-C.base[p];const have=cnt[p]||0,own=C.own[p],fx=C.start[p]-own;let m;
     // freie Flex-Plätze = Flex minus Überhang der anderen Positionen, die dort spielen dürfen
     let over=0;if(fx>0)for(const q of C.use)if(q!==p&&C.L.slots.some(s=>s!==q&&ELIG[s].includes(q)&&ELIG[s].includes(p)))over+=Math.max(0,(cnt[q]||0)-C.own[q]);
-    if(have<own||have<own+fx-over)m=1;else{const d=have-Math.max(own,own+fx-over);m=p==='K'||p==='DEF'?0.02:(bb?0.6:0.45)*Math.pow(p==='QB'||p==='TE'?0.45:0.75,d)}
+    if(have<own||have<own+fx-over)m=1;else{const d=have-Math.max(own,own+fx-over);m=p==='K'||p==='DEF'?0.02:(bb?k.bb:k.bench)*Math.pow(p==='QB'||p==='TE'?k.dq:k.d,d)}
     // unter Ersatz-Niveau: Abstand zum Waiver zählt, damit späte Runden noch sinnvoll ordnen
-    const g=vor>0?vor*m+0.15*(C.base[p]-C.free[p])*m:0.15*(x.v-C.free[p])*m-(1-m)*2;best=Math.max(best,g)}return best}
+    const g=vor>0?vor*m+k.fr*(C.base[p]-C.free[p])*m:k.fr*(x.v-C.free[p])*m-(1-m)*2;best=Math.max(best,g)}return best}
 const add=(cnt,x)=>{cnt[x.p[0]]=(cnt[x.p[0]]||0)+1};
 const counts=R=>{const c={};R.forEach(x=>add(c,x));return c};
 /* Gegner-Pick: nach ADP mit Streuung, keine unsinnigen Positionen (zweiter Kicker usw.) */
@@ -62,10 +63,11 @@ function survive(av,k,idp,n){n=n||200;const A=av.filter(x=>x.adp<999).sort((a,b)
   for(let i=0;i<n;i++)A.map(x=>({x,a:x.adp*(1+SD0*gauss(r))+SD1*gauss(r)})).sort((a,b)=>a.a-b.a).slice(0,k).forEach(o=>z.set(o.x,(z.get(o.x)||0)+1));
   return x=>{const q=1-(z.get(x)||0)/n;return idp?0.57+0.38*q:q}}
 /* Empfehlung: verfügbare Spieler nach Wert für diesen Kader (need). left = eigene Picks, die noch kommen (dieser mitgezählt).
-   q = Chance, dass er beim nächsten eigenen Pick noch da ist: wer warten kann, rutscht etwas nach hinten (nur Offense-Ligen, dort +0,9 Punkte; IDP −1).
-   Das Durchspielen des restlichen Drafts je Kandidat (Test 26.12.2026, draft_bt.js) war nicht besser als diese einfache Regel. */
+   q = Chance, dass er beim nächsten eigenen Pick noch da ist: wer warten kann, rutscht nach hinten (0,75) – zusammen mit dem Ersatz-Niveau
+   bei 1,5 × Startplätzen im Rückblick 2021–26 (draft_exp.js, Runde 2) in Offense +0,8 %, IDP +1,9 %, Bestball +1,5 % mehr Punkte, gegen drei Gegnertypen.
+   Das Durchspielen des restlichen Drafts je Kandidat (Test 26.12.2026) war nicht besser als diese einfache Regel. */
 function recommend(C,av,R,left,bb,q){const cnt=counts(R),op=open(C,R),must=op.length>=left&&left>0?new Set(op.flatMap(s=>ELIG[s])):null;
-  return av.map(x=>{const s=need(C,cnt,x,bb);return {x,s:q&&s>0?s*(1-0.5*q(x)):s}}).map(({x,s})=>({x,s,ok:!must||x.p.some(p=>must.has(p))})).sort((a,b)=>b.ok-a.ok||b.s-a.s)}
-const api={ELIG,POS,score,slotsOf,seatAt,prep,lineup,open,need,counts,greedy,oppPick,recommend,survive,rng,gauss};
+  return av.map(x=>{const s=need(C,cnt,x,bb);return {x,s:q&&s>0?s*(1-0.75*q(x)):s}}).map(({x,s})=>({x,s,ok:!must||x.p.some(p=>must.has(p))})).sort((a,b)=>b.ok-a.ok||b.s-a.s)}
+const api={ELIG,POS,score,slotsOf,seatAt,prep,lineup,open,need,counts,greedy,oppPick,recommend,survive,K0,rng,gauss};
 if(typeof module!=='undefined')module.exports=api;else root.DC=api;
 })(typeof window!=='undefined'?window:this);
